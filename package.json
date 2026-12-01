@@ -1,0 +1,15 @@
+{
+  "name": "soroban-upgrade-guard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Soroban WASM Binary Upgrade & Storage Layout Compatibility Guard",
+  "scripts": {
+    "build:core": "pnpm --filter @soroban-upgrade-guard/core build",
+    "test:core": "pnpm --filter @soroban-upgrade-guard/core test",
+    "build:cli": "pnpm --filter @soroban-upgrade-guard/cli build",
+    "build:web": "pnpm --filter @soroban-upgrade-guard/web build",
+    "dev:web": "pnpm --filter @soroban-upgrade-guard/web dev",
+    "build": "pnpm run build:core && pnpm run build:cli && pnpm run build:web",
+    "test": "pnpm --filter @soroban-upgrade-guard/core test"
+  }
+}
