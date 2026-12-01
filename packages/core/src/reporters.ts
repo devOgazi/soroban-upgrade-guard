@@ -72,7 +72,7 @@ export function formatSarifReport(
             name: "soroban-upgrade-guard",
             version: "0.1.0",
             informationUri:
-              "https://github.com/Pythagoras-x/soroban-upgrade-guard",
+              "https://github.com/devOgazi/soroban-upgrade-guard",
           },
         },
         results,

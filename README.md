@@ -1,6 +1,6 @@
 # Soroban Upgrade Guard
 
-[![Soroban Upgrade Guard CI](https://github.com/Pythagoras-x/soroban-upgrade-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/Pythagoras-x/soroban-upgrade-guard/actions/workflows/ci.yml)
+[![Soroban Upgrade Guard CI](https://github.com/devOgazi/soroban-upgrade-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/devOgazi/soroban-upgrade-guard/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Stellar Soroban](https://img.shields.io/badge/Stellar-Soroban%20WASM-8B5CF6.svg)](https://soroban.stellar.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6.svg)](packages/core)
