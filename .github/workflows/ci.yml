@@ -1,0 +1,31 @@
+name: Soroban Upgrade Guard CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: Core Tests, CLI & Web Inspector Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.23.0"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --config.dangerously-allow-all-builds=true
+      - name: Run @soroban-upgrade-guard/core unit tests
+        run: pnpm --filter @soroban-upgrade-guard/core test
+      - name: Build @soroban-upgrade-guard/core
+        run: pnpm --filter @soroban-upgrade-guard/core build
+      - name: Build @soroban-upgrade-guard/cli
+        run: pnpm --filter @soroban-upgrade-guard/cli build
+      - name: Build @soroban-upgrade-guard/web
+        run: pnpm --filter @soroban-upgrade-guard/web build
