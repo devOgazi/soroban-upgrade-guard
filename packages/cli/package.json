@@ -1,0 +1,19 @@
+{
+  "name": "@soroban-upgrade-guard/cli",
+  "version": "0.1.0",
+  "description": "CLI & CI Gate for Soroban WASM Upgrade & Storage Compatibility Guard",
+  "type": "module",
+  "bin": {
+    "soroban-upgrade-guard": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@soroban-upgrade-guard/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}
