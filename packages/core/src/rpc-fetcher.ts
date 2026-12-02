@@ -1,17 +1,56 @@
 import { Address, rpc, xdr } from "@stellar/stellar-sdk";
 import type { NetworkPreset } from "./types.js";
 
-const DEFAULT_RPC_URLS: Record<NetworkPreset, string> = {
+export const DEFAULT_RPC_URLS: Record<NetworkPreset, string> = {
   testnet: "https://soroban-testnet.stellar.org",
   mainnet: "https://mainnet.sorobanrpc.com",
   futurenet: "https://rpc-futurenet.stellar.org",
   local: "http://localhost:8000/soroban/rpc",
 };
 
+const CONTRACT_ID_REGEX = /^C[A-Z2-7]{55}$/;
+const WASM_HASH_HEX_REGEX = /^[0-9a-fA-F]{64}$/;
+
+export interface RpcFetchOptions {
+  rpcUrl?: string;
+  headers?: Record<string, string>;
+  allowHttp?: boolean;
+  timeout?: number;
+}
+
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function normalizeRpcOptions(
+  network: NetworkPreset,
+  rpcUrlOrOpts?: string | RpcFetchOptions
+): { url: string; serverOpts: rpc.Server.Options } {
+  const opts: RpcFetchOptions =
+    typeof rpcUrlOrOpts === "string"
+      ? { rpcUrl: rpcUrlOrOpts }
+      : (rpcUrlOrOpts ?? {});
+  const url = opts.rpcUrl ?? DEFAULT_RPC_URLS[network];
+  const allowHttp =
+    opts.allowHttp ?? (network === "local" || url.startsWith("http://"));
+  return {
+    url,
+    serverOpts: {
+      allowHttp,
+      ...(opts.headers ? { headers: opts.headers } : {}),
+      ...(opts.timeout !== undefined ? { timeout: opts.timeout } : {}),
+    },
+  };
 }
 
 export interface RemoteContractWasm {
@@ -21,19 +60,73 @@ export interface RemoteContractWasm {
   wasmBytes: Uint8Array;
 }
 
+export interface RemoteWasmByHash {
+  network: NetworkPreset;
+  wasmHash: string;
+  wasmBytes: Uint8Array;
+}
+
+/**
+ * Fetch compiled WASM bytecode directly by its 64-character hex SHA-256 hash via Soroban RPC.
+ */
+export async function fetchWasmByHashFromRpc(
+  wasmHashHex: string,
+  network: NetworkPreset = "testnet",
+  rpcUrlOrOpts?: string | RpcFetchOptions
+): Promise<RemoteWasmByHash> {
+  const normalizedHash = wasmHashHex.trim().toLowerCase();
+  if (!WASM_HASH_HEX_REGEX.test(normalizedHash)) {
+    throw new Error(
+      `Invalid WASM hash "${wasmHashHex}": expected a 64-character hex string`
+    );
+  }
+
+  const { url, serverOpts } = normalizeRpcOptions(network, rpcUrlOrOpts);
+  const server = new rpc.Server(url, serverOpts);
+
+  const wasmKey = xdr.LedgerKey.contractCode(
+    new xdr.LedgerKeyContractCode({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      hash: hexToBytes(normalizedHash) as any,
+    })
+  );
+
+  const codeRes = await server.getLedgerEntries(wasmKey);
+  const codeEntry = (codeRes.entries ?? [])[0];
+  if (!codeEntry || codeEntry.val.type !== "contractCode") {
+    throw new Error(
+      `Contract WASM bytecode not found or archived on ${network} for hash ${normalizedHash}`
+    );
+  }
+
+  return {
+    network,
+    wasmHash: normalizedHash,
+    wasmBytes: codeEntry.val.contractCode.code,
+  };
+}
+
 /**
  * Fetch the live compiled WASM bytecode of a deployed Soroban contract via RPC.
  */
 export async function fetchContractWasmFromRpc(
   contractId: string,
   network: NetworkPreset = "testnet",
-  rpcUrl?: string
+  rpcUrlOrOpts?: string | RpcFetchOptions
 ): Promise<RemoteContractWasm> {
-  const server = new rpc.Server(rpcUrl ?? DEFAULT_RPC_URLS[network]);
+  const trimmedId = contractId.trim();
+  if (!CONTRACT_ID_REGEX.test(trimmedId)) {
+    throw new Error(
+      `Invalid Soroban contract ID "${contractId}": expected a 56-character C... StrKey`
+    );
+  }
+
+  const { url, serverOpts } = normalizeRpcOptions(network, rpcUrlOrOpts);
+  const server = new rpc.Server(url, serverOpts);
 
   const instanceKey = xdr.LedgerKey.contractData(
     new xdr.LedgerKeyContractData({
-      contract: Address.fromString(contractId).toScAddress(),
+      contract: Address.fromString(trimmedId).toScAddress(),
       key: xdr.ScVal.scvLedgerKeyContractInstance(),
       durability: xdr.ContractDataDurability.persistent,
     })
@@ -43,7 +136,7 @@ export async function fetchContractWasmFromRpc(
   const instanceEntry = (instanceRes.entries ?? [])[0];
   if (!instanceEntry) {
     throw new Error(
-      `Contract instance not found or archived on ${network}: ${contractId}`
+      `Contract instance not found or archived on ${network}: ${trimmedId}`
     );
   }
 
@@ -61,7 +154,7 @@ export async function fetchContractWasmFromRpc(
 
   if (!wasmHashBytes) {
     throw new Error(
-      `Contract ${contractId} does not reference a WASM executable (may be a Stellar Asset Contract)`
+      `Contract ${trimmedId} does not reference a WASM executable (may be a Stellar Asset Contract)`
     );
   }
 
@@ -76,12 +169,12 @@ export async function fetchContractWasmFromRpc(
   const codeEntry = (codeRes.entries ?? [])[0];
   if (!codeEntry || codeEntry.val.type !== "contractCode") {
     throw new Error(
-      `Contract WASM bytecode not found or archived for ${contractId}`
+      `Contract WASM bytecode not found or archived for ${trimmedId}`
     );
   }
 
   return {
-    contractId,
+    contractId: trimmedId,
     network,
     wasmHash: bytesToHex(wasmHashBytes),
     wasmBytes: codeEntry.val.contractCode.code,
