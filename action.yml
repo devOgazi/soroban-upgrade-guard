@@ -1,0 +1,142 @@
+name: "Soroban Upgrade Guard"
+description: "Check Stellar Soroban WASM binary storage layout and ABI compatibility in CI."
+branding:
+  icon: "shield"
+  color: "purple"
+
+inputs:
+  from-contract:
+    description: "Baseline deployed Soroban contract ID (C...)"
+    required: false
+    default: ""
+  from-wasm:
+    description: "Baseline local .wasm file path"
+    required: false
+    default: ""
+  from-wasm-hash:
+    description: "Baseline uploaded 64-char hex WASM hash"
+    required: false
+    default: ""
+  to-wasm:
+    description: "Candidate local .wasm file path"
+    required: false
+    default: ""
+  to-contract:
+    description: "Candidate deployed Soroban contract ID (C...)"
+    required: false
+    default: ""
+  to-wasm-hash:
+    description: "Candidate uploaded 64-char hex WASM hash"
+    required: false
+    default: ""
+  network:
+    description: "Stellar network (testnet | mainnet | futurenet | local)"
+    required: false
+    default: "testnet"
+  rpc:
+    description: "Custom Soroban RPC URL"
+    required: false
+    default: ""
+  fail-on:
+    description: "Fail threshold (breaking | warning | none)"
+    required: false
+    default: "breaking"
+  config:
+    description: "Path to .upgrade-guard.json allowlist config"
+    required: false
+    default: ""
+  comment-pr:
+    description: "Post or update a PR comment with the Markdown report (true | false)"
+    required: false
+    default: "false"
+  sarif-file:
+    description: "Optional output path for SARIF 2.1.0 report"
+    required: false
+    default: ""
+
+outputs:
+  verdict:
+    description: "Compatibility verdict (SAFE | WARN | BLOCK)"
+    value: ${{ steps.run-guard.outputs.verdict }}
+  breaking-count:
+    description: "Number of breaking findings"
+    value: ${{ steps.run-guard.outputs.breaking-count }}
+  report-file:
+    description: "Path to generated Markdown report"
+    value: ${{ steps.run-guard.outputs.report-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        version: "12.23.0"
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+
+    - name: Install and build soroban-upgrade-guard CLI
+      shell: bash
+      run: |
+        pnpm --dir "${{ github.action_path }}" install --frozen-lockfile --config.dangerously-allow-all-builds=true
+        pnpm --dir "${{ github.action_path }}" --filter @soroban-upgrade-guard/core build
+        pnpm --dir "${{ github.action_path }}" --filter @soroban-upgrade-guard/cli build
+
+    - name: Run Soroban Upgrade Guard diff
+      id: run-guard
+      shell: bash
+      env:
+        INPUT_FROM_CONTRACT: ${{ inputs.from-contract }}
+        INPUT_FROM_WASM: ${{ inputs.from-wasm }}
+        INPUT_FROM_WASM_HASH: ${{ inputs.from-wasm-hash }}
+        INPUT_TO_WASM: ${{ inputs.to-wasm }}
+        INPUT_TO_CONTRACT: ${{ inputs.to-contract }}
+        INPUT_TO_WASM_HASH: ${{ inputs.to-wasm-hash }}
+        INPUT_NETWORK: ${{ inputs.network }}
+        INPUT_RPC: ${{ inputs.rpc }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        ARGS=(diff --network "$INPUT_NETWORK")
+        [ -n "$INPUT_FROM_CONTRACT" ] && ARGS+=(--from-contract "$INPUT_FROM_CONTRACT")
+        [ -n "$INPUT_FROM_WASM" ] && ARGS+=(--from-wasm "$INPUT_FROM_WASM")
+        [ -n "$INPUT_FROM_WASM_HASH" ] && ARGS+=(--from-wasm-hash "$INPUT_FROM_WASM_HASH")
+        [ -n "$INPUT_TO_WASM" ] && ARGS+=(--to-wasm "$INPUT_TO_WASM")
+        [ -n "$INPUT_TO_CONTRACT" ] && ARGS+=(--to-contract "$INPUT_TO_CONTRACT")
+        [ -n "$INPUT_TO_WASM_HASH" ] && ARGS+=(--to-wasm-hash "$INPUT_TO_WASM_HASH")
+        [ -n "$INPUT_RPC" ] && ARGS+=(--rpc "$INPUT_RPC")
+        [ -n "$INPUT_CONFIG" ] && ARGS+=(--config "$INPUT_CONFIG")
+
+        CLI="node ${{ github.action_path }}/packages/cli/dist/index.js"
+        REPORT_MD="upgrade-report.md"
+        REPORT_JSON="upgrade-report.json"
+
+        set +e
+        $CLI "${ARGS[@]}" --format json --fail-on none -o "$REPORT_JSON"
+        $CLI "${ARGS[@]}" --format markdown --fail-on "$INPUT_FAIL_ON" -o "$REPORT_MD"
+        EXIT_CODE=$?
+        set -e
+
+        if [ -n "$INPUT_SARIF_FILE" ]; then
+          $CLI "${ARGS[@]}" --format sarif --fail-on none -o "$INPUT_SARIF_FILE"
+        fi
+
+        VERDICT=$(node -e 'const fs=require("fs");console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).verdict)' "$REPORT_JSON")
+        BREAKING=$(node -e 'const fs=require("fs");console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).summary.breakingCount)' "$REPORT_JSON")
+
+        echo "verdict=$VERDICT" >> "$GITHUB_OUTPUT"
+        echo "breaking-count=$BREAKING" >> "$GITHUB_OUTPUT"
+        echo "report-file=$REPORT_MD" >> "$GITHUB_OUTPUT"
+        exit "$EXIT_CODE"
+
+    - name: Comment on Pull Request
+      if: ${{ always() && inputs.comment-pr == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if [ -f "upgrade-report.md" ]; then
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file upgrade-report.md --edit-last || \
+            gh pr comment "${{ github.event.pull_request.number }}" --body-file upgrade-report.md
+        fi

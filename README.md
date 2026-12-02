@@ -46,22 +46,25 @@ the upgraded contract can **panic on deserialization** or **silently misinterpre
 | **Structs** (`#[contracttype]`) | Struct removed | `breaking` | `BLOCK` |
 | **Structs** | Field removed or renamed | `breaking` | `BLOCK` |
 | **Structs** | Field type changed (e.g. `u32` → `u64`) | `breaking` | `BLOCK` |
-| **Structs** | Field reordered | `warning` | `WARN` |
-| **Structs** | New field added to existing struct | `warning` | `WARN` |
+| **Structs** | New field added to existing struct | `breaking` | `BLOCK` |
+| **Structs** | Named struct field reordered (`ScVal::Map`) | `safe` | `SAFE` |
+| **Structs** | Tuple struct field reordered (`ScVal::Vec`) | `breaking` | `BLOCK` |
 | **Structs** | Brand-new struct added | `safe` | `SAFE` |
+| **UDTs** | UDT kind changed (e.g. struct → union) | `breaking` | `BLOCK` |
 | **Unions / `DataKey`** | Union removed | `breaking` | `BLOCK` |
 | **Unions / `DataKey`** | Variant removed or renamed | `breaking` | `BLOCK` |
 | **Unions / `DataKey`** | Variant payload (`void` vs `tuple`) or types changed | `breaking` | `BLOCK` |
 | **Unions / `DataKey`** | New variant appended | `safe` | `SAFE` |
 | **C-like Enums** (`#[repr(u32)]`) | Enum or variant removed | `breaking` | `BLOCK` |
-| **C-like Enums** | Discriminant integer shifted | `breaking` | `BLOCK` |
+| **C-like Enums** | Discriminant integer shifted or reused | `breaking` | `BLOCK` |
 | **C-like Enums** | New variant appended | `safe` | `SAFE` |
 | **Functions (ABI)** | Exported function removed | `breaking` | `BLOCK` |
 | **Functions (ABI)** | Input types or return type changed | `breaking` | `BLOCK` |
-| **Functions (ABI)** | Parameter renamed | `warning` | `WARN` |
+| **Functions (ABI)** | Parameter renamed or `__constructor` changed | `warning` | `WARN` |
 | **Functions (ABI)** | New function added | `safe` | `SAFE` |
-| **Error Enums** (`#[contracterror]`) | Error code numeric value changed | `breaking` | `BLOCK` |
+| **Error Enums** (`#[contracterror]`) | Error code numeric value changed or reused | `breaking` | `BLOCK` |
 | **Error Enums** | Error enum or variant removed | `warning` | `WARN` |
+| **Events & EnvMeta** | Contract event removed/changed or protocol version changed | `warning` | `WARN` |
 
 ---
 
@@ -97,12 +100,22 @@ Source: [`packages/cli/src/`](packages/cli/src)
 |---|---|---|
 | `--from-wasm <path>` | — | Baseline local `.wasm` file |
 | `--from-contract <C...>` | — | Baseline deployed Soroban contract ID |
+| `--from-wasm-hash <hex64>` | — | Baseline uploaded WASM hash |
+| `--from-network <net>` | `--network` | Network override for baseline (`testnet\|mainnet\|futurenet\|local`) |
+| `--from-rpc <url>` | `--rpc` | Custom RPC URL for baseline |
 | `--to-wasm <path>` | — | Candidate local `.wasm` file |
 | `--to-contract <C...>` | — | Candidate deployed Soroban contract ID |
-| `--network <testnet\|mainnet>` | `testnet` | Stellar network for contract IDs |
-| `--rpc <url>` | Network default | Custom Soroban RPC URL |
-| `--format <terminal\|json\|markdown\|sarif>` | `terminal` | Output format |
-| `--fail-on <breaking\|warning\|none>` | `breaking` | Exit with code `1` when threshold is met |
+| `--to-wasm-hash <hex64>` | — | Candidate uploaded WASM hash |
+| `--to-network <net>` | `--network` | Network override for candidate (`testnet\|mainnet\|futurenet\|local`) |
+| `--to-rpc <url>` | `--rpc` | Custom RPC URL for candidate |
+| `--network <net>` | `testnet` | Default Stellar network (`testnet\|mainnet\|futurenet\|local`) |
+| `--rpc <url>` | Network default | Default custom Soroban RPC URL |
+| `--format <fmt>` | `terminal` | Output format (`terminal\|json\|markdown\|sarif\|migration`) |
+| `--fail-on <level>` | `breaking` | Exit with code `1` when threshold is met (`breaking\|warning\|none`) |
+| `-o, --output <path>` | stdout | Write output to a file |
+| `--config <path>` | `.upgrade-guard.json` | JSON allowlist (`{ "ignoreRules": [...], "ignoreSymbols": [...] }`) |
+| `--ignore-rule <id>` | — | Suppress a rule ID (repeatable) |
+| `--ignore-symbol <sym>` | — | Suppress a symbol (repeatable) |
 | `--json` | `false` | JSON output for `inspect` |
 
 ### Verified Live Testnet Diff Example
@@ -131,7 +144,19 @@ Block unsafe contract upgrades automatically on every pull request:
       --fail-on breaking > upgrade-report.md
 ```
 
-Or output `--format sarif` and upload directly to GitHub Code Scanning via `github/codeql-action/upload-sarif@v3`.
+Or output `--format sarif` and upload directly to GitHub Code Scanning via `github/codeql-action/upload-sarif@v3`, or `--format migration` to generate a Rust `soroban_sdk` storage migration stub.
+
+You can also use the included composite GitHub Action ([`action.yml`](action.yml)) directly in workflows:
+
+```yaml
+- uses: devOgazi/soroban-upgrade-guard@main
+  with:
+    from-contract: ${{ secrets.MAINNET_CONTRACT_ID }}
+    to-wasm: target/wasm32v1-none/release/my_contract.wasm
+    network: mainnet
+    comment-pr: "true"
+    sarif-file: upgrade-guard.sarif
+```
 
 ---
 
@@ -231,9 +256,9 @@ pnpm run dev:web
 
 ## Roadmap
 
-1. **M1 — `contractspecv0` Parser, Diff Engine, CLI & Web UI** *(Current)*: Binary WASM spec decoding, RPC fetcher, Markdown/SARIF reporters, CI exit gating, and web inspector.
-2. **M2 — Storage Migration Codegen**: Generate Rust Soroban migration stubs when a struct field addition or `DataKeyV2` transition is detected.
-3. **M3 — GitHub Action Marketplace Release**: First-party composite GitHub Action that posts & updates PR compatibility comments automatically.
+1. **M1 — `contractspecv0` Parser, Diff Engine, CLI & Web UI**: Binary WASM spec decoding, RPC fetcher, Markdown/SARIF reporters, CI exit gating, and web inspector.
+2. **M2 — Storage Migration Codegen**: Generates Rust `soroban_sdk` migration stubs (`--format migration` / `generateMigrationStub()`) for breaking struct, union, and enum changes.
+3. **M3 — Composite GitHub Action**: [`action.yml`](action.yml) composite GitHub Action with PR comment posting and SARIF export.
 
 ---
 

@@ -23,6 +23,8 @@ jobs:
         run: pnpm install --frozen-lockfile --config.dangerously-allow-all-builds=true
       - name: Run @soroban-upgrade-guard/core unit tests
         run: pnpm --filter @soroban-upgrade-guard/core test
+      - name: Run @soroban-upgrade-guard/cli unit tests
+        run: pnpm --filter @soroban-upgrade-guard/cli test
       - name: Build @soroban-upgrade-guard/core
         run: pnpm --filter @soroban-upgrade-guard/core build
       - name: Build @soroban-upgrade-guard/cli
