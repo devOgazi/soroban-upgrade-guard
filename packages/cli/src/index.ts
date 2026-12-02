@@ -9,6 +9,7 @@ import {
   fetchWasmByHashFromRpc,
   formatMarkdownReport,
   formatSarifReport,
+  generateMigrationStub,
   parseWasmContractSpec,
   type NetworkPreset,
   type NormalizedContractSpec,
@@ -24,7 +25,13 @@ const VALID_NETWORKS = new Set<NetworkPreset>([
   "futurenet",
   "local",
 ]);
-const VALID_FORMATS = new Set(["terminal", "json", "markdown", "sarif"]);
+const VALID_FORMATS = new Set([
+  "terminal",
+  "json",
+  "markdown",
+  "sarif",
+  "migration",
+]);
 const VALID_FAIL_ON = new Set(["breaking", "warning", "none"]);
 
 const BOOLEAN_FLAGS = new Set(["json", "help", "version"]);
@@ -203,7 +210,7 @@ Candidate (one required):
 General Options:
   --network <testnet|mainnet|futurenet|local>  Default network (default: testnet)
   --rpc <url>                                  Default custom Soroban RPC URL
-  --format <terminal|json|markdown|sarif>      Output format (default: terminal)
+  --format <terminal|json|markdown|sarif|migration>  Output format (default: terminal)
   --fail-on <breaking|warning|none>            Exit code 1 threshold (default: breaking)
   -o, --output <path>                          Write output to file
   --config <path>                              Allowlist JSON file (default: .upgrade-guard.json if present)
@@ -437,6 +444,8 @@ export async function runCli(
       rendered = formatMarkdownReport(report);
     } else if (format === "sarif") {
       rendered = JSON.stringify(formatSarifReport(report), null, 2);
+    } else if (format === "migration") {
+      rendered = generateMigrationStub(report);
     } else {
       rendered = formatDiffTerminal(report);
     }
