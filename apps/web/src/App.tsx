@@ -3,6 +3,7 @@ import { AlertCircle } from "lucide-react";
 import {
   diffContractSpecs,
   fetchContractWasmFromRpc,
+  fetchWasmByHashFromRpc,
   parseWasmContractSpec,
   type NetworkPreset,
   type NormalizedContractSpec,
@@ -21,17 +22,20 @@ import {
 const DEFAULT_TESTNET_CONTRACT =
   "CCBW65LH6QB6N5ORT2WSMQZ2XUU7ZFGUJTPRYIJLB77UBZCKABRMUCPI";
 
+const WASM_HASH_HEX_REGEX = /^[0-9a-fA-F]{64}$/;
+
 export default function App() {
   const [network, setNetwork] = useState<NetworkPreset>("testnet");
-  const [baselineContractId, setBaselineContractId] = useState(
-    DEFAULT_TESTNET_CONTRACT
-  );
+  const [customRpcUrl, setCustomRpcUrl] = useState("");
+  const [baselineTarget, setBaselineTarget] = useState(DEFAULT_TESTNET_CONTRACT);
+  const [candidateTarget, setCandidateTarget] = useState("");
   const [fromSpec, setFromSpec] =
     useState<NormalizedContractSpec>(DEMO_BASELINE_SPEC);
   const [toSpec, setToSpec] = useState<NormalizedContractSpec>(
     DEMO_BREAKING_CANDIDATE
   );
-  const [loadingRpc, setLoadingRpc] = useState(false);
+  const [loadingBaselineRpc, setLoadingBaselineRpc] = useState(false);
+  const [loadingCandidateRpc, setLoadingCandidateRpc] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const report = useMemo(
@@ -39,23 +43,38 @@ export default function App() {
     [fromSpec, toSpec]
   );
 
-  const handleFetchBaselineRpc = async () => {
-    setLoadingRpc(true);
+  const fetchRpcTarget = async (
+    rawTarget: string,
+    side: "baseline" | "candidate"
+  ) => {
+    const target = rawTarget.trim();
+    const setLoading =
+      side === "baseline" ? setLoadingBaselineRpc : setLoadingCandidateRpc;
+    const setSpec = side === "baseline" ? setFromSpec : setToSpec;
+
+    setLoading(true);
     setError(null);
     try {
-      const remote = await fetchContractWasmFromRpc(
-        baselineContractId.trim(),
-        network
-      );
-      const parsed = parseWasmContractSpec(
-        remote.wasmBytes,
-        `${network}:${remote.contractId.slice(0, 8)}... (${remote.wasmHash.slice(0, 8)}...)`
-      );
-      setFromSpec(parsed);
+      const rpcUrl = customRpcUrl.trim() || undefined;
+      if (WASM_HASH_HEX_REGEX.test(target)) {
+        const remote = await fetchWasmByHashFromRpc(target, network, rpcUrl);
+        const parsed = parseWasmContractSpec(
+          remote.wasmBytes,
+          `${network}:wasm:${remote.wasmHash.slice(0, 12)}...`
+        );
+        setSpec(parsed);
+      } else {
+        const remote = await fetchContractWasmFromRpc(target, network, rpcUrl);
+        const parsed = parseWasmContractSpec(
+          remote.wasmBytes,
+          `${network}:${remote.contractId.slice(0, 8)}... (${remote.wasmHash.slice(0, 8)}...)`
+        );
+        setSpec(parsed);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoadingRpc(false);
+      setLoading(false);
     }
   };
 
@@ -79,16 +98,27 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <Header network={network} onNetworkChange={setNetwork} />
+      <Header
+        network={network}
+        customRpcUrl={customRpcUrl}
+        onNetworkChange={setNetwork}
+        onCustomRpcUrlChange={setCustomRpcUrl}
+      />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
         <SourceSelector
-          baselineContractId={baselineContractId}
+          baselineTarget={baselineTarget}
+          candidateTarget={candidateTarget}
           baselineLabel={fromSpec.sourceLabel}
           candidateLabel={toSpec.sourceLabel}
-          loadingRpc={loadingRpc}
-          onBaselineContractChange={setBaselineContractId}
-          onFetchBaselineRpc={handleFetchBaselineRpc}
+          loadingBaselineRpc={loadingBaselineRpc}
+          loadingCandidateRpc={loadingCandidateRpc}
+          onBaselineTargetChange={setBaselineTarget}
+          onCandidateTargetChange={setCandidateTarget}
+          onFetchBaselineRpc={() => fetchRpcTarget(baselineTarget, "baseline")}
+          onFetchCandidateRpc={() =>
+            fetchRpcTarget(candidateTarget, "candidate")
+          }
           onUploadBaselineWasm={(f) => handleUploadWasm(f, "baseline")}
           onUploadCandidateWasm={(f) => handleUploadWasm(f, "candidate")}
           onLoadBreakingDemo={() => {

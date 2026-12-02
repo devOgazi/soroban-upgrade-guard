@@ -34,6 +34,9 @@ export function FindingsList({ findings }: FindingsListProps) {
               <span className="font-mono text-[11px] text-slate-500">
                 {f.id}
               </span>
+              <span className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                {f.ruleId}
+              </span>
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                   BADGE[f.severity]

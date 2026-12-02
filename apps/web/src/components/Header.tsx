@@ -3,10 +3,19 @@ import type { NetworkPreset } from "@soroban-upgrade-guard/core";
 
 interface HeaderProps {
   network: NetworkPreset;
+  customRpcUrl: string;
   onNetworkChange: (network: NetworkPreset) => void;
+  onCustomRpcUrlChange: (url: string) => void;
 }
 
-export function Header({ network, onNetworkChange }: HeaderProps) {
+const NETWORKS: NetworkPreset[] = ["testnet", "mainnet", "futurenet", "local"];
+
+export function Header({
+  network,
+  customRpcUrl,
+  onNetworkChange,
+  onCustomRpcUrlChange,
+}: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
@@ -29,21 +38,32 @@ export function Header({ network, onNetworkChange }: HeaderProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 p-1">
-          {(["testnet", "mainnet"] as const).map((net) => (
-            <button
-              key={net}
-              type="button"
-              onClick={() => onNetworkChange(net)}
-              className={`rounded-md px-3 py-1 text-xs font-semibold capitalize transition ${
-                network === net
-                  ? "bg-violet-500 text-slate-950"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              {net}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            type="url"
+            value={customRpcUrl}
+            onChange={(e) => onCustomRpcUrlChange(e.target.value)}
+            placeholder="Custom RPC URL (optional)"
+            aria-label="Custom Soroban RPC URL"
+            className="w-56 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+          />
+
+          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 p-1">
+            {NETWORKS.map((net) => (
+              <button
+                key={net}
+                type="button"
+                onClick={() => onNetworkChange(net)}
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold capitalize transition ${
+                  network === net
+                    ? "bg-violet-500 text-slate-950"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {net}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </header>
