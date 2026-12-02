@@ -1,4 +1,4 @@
-export type NetworkPreset = "testnet" | "mainnet";
+export type NetworkPreset = "testnet" | "mainnet" | "futurenet" | "local";
 export type Severity = "breaking" | "warning" | "safe";
 export type Verdict = "SAFE" | "WARN" | "BLOCK";
 
@@ -7,7 +7,9 @@ export type FindingCategory =
   | "storage_union"
   | "storage_enum"
   | "abi_function"
-  | "error_enum";
+  | "error_enum"
+  | "contract_event"
+  | "env_meta";
 
 export interface FunctionParamSpec {
   name: string;
@@ -29,6 +31,7 @@ export interface StructFieldSpec {
 export interface StructSpec {
   name: string;
   doc: string;
+  lib?: string;
   fields: StructFieldSpec[];
 }
 
@@ -41,6 +44,7 @@ export interface UnionCaseSpec {
 export interface UnionSpec {
   name: string;
   doc: string;
+  lib?: string;
   cases: UnionCaseSpec[];
 }
 
@@ -52,13 +56,37 @@ export interface EnumCaseSpec {
 export interface EnumSpec {
   name: string;
   doc: string;
+  lib?: string;
   cases: EnumCaseSpec[];
 }
 
 export interface ErrorEnumSpec {
   name: string;
   doc: string;
+  lib?: string;
   cases: EnumCaseSpec[];
+}
+
+export interface EventParamSpec {
+  name: string;
+  type: string;
+  location: "data" | "topic";
+}
+
+export interface EventSpec {
+  name: string;
+  doc: string;
+  lib?: string;
+  prefixTopics: string[];
+  params: EventParamSpec[];
+  dataFormat: string;
+}
+
+export interface EnvMetaSpec {
+  interfaceVersion: {
+    protocol: number;
+    preRelease: number;
+  };
 }
 
 export interface NormalizedContractSpec {
@@ -68,16 +96,26 @@ export interface NormalizedContractSpec {
   unions: UnionSpec[];
   enums: EnumSpec[];
   errorEnums: ErrorEnumSpec[];
+  events?: EventSpec[];
+  envMeta?: EnvMetaSpec;
 }
 
 export interface DiffFinding {
   id: string;
+  ruleId: string;
   severity: Severity;
   category: FindingCategory;
   symbol: string;
   title: string;
   detail: string;
   remediation: string;
+}
+
+export interface UpgradeDiffOptions {
+  fromLabel?: string;
+  toLabel?: string;
+  ignoreRules?: string[];
+  ignoreSymbols?: string[];
 }
 
 export interface UpgradeDiffSummary {

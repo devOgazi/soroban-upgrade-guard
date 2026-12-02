@@ -41,6 +41,7 @@ export function diffContractSpecs(
   ) => {
     findings.push({
       id: `SUG-${String(seq++).padStart(3, "0")}`,
+      ruleId: "SUG_UNSPECIFIED",
       severity,
       category,
       symbol,

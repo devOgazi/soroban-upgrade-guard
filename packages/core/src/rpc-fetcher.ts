@@ -4,6 +4,8 @@ import type { NetworkPreset } from "./types.js";
 const DEFAULT_RPC_URLS: Record<NetworkPreset, string> = {
   testnet: "https://soroban-testnet.stellar.org",
   mainnet: "https://mainnet.sorobanrpc.com",
+  futurenet: "https://rpc-futurenet.stellar.org",
+  local: "http://localhost:8000/soroban/rpc",
 };
 
 function bytesToHex(bytes: Uint8Array): string {
