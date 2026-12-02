@@ -44,8 +44,13 @@ export function formatSpecSummary(spec: NormalizedContractSpec): string {
     `${ANSI.bold}${ANSI.cyan}Soroban Upgrade Guard${ANSI.reset} — Contract Spec (${spec.sourceLabel})`
   );
   lines.push(
-    `Functions: ${spec.functions.length}  Structs: ${spec.structs.length}  Unions/DataKeys: ${spec.unions.length}  Enums: ${spec.enums.length}  Errors: ${spec.errorEnums.length}`
+    `Functions: ${spec.functions.length}  Structs: ${spec.structs.length}  Unions/DataKeys: ${spec.unions.length}  Enums: ${spec.enums.length}  Errors: ${spec.errorEnums.length}  Events: ${spec.events?.length ?? 0}`
   );
+  if (spec.envMeta) {
+    lines.push(
+      `EnvMeta:   Protocol ${spec.envMeta.interfaceVersion.protocol}.${spec.envMeta.interfaceVersion.preRelease}`
+    );
+  }
   lines.push("");
 
   if (spec.functions.length > 0) {
@@ -78,6 +83,27 @@ export function formatSpecSummary(spec: NormalizedContractSpec): string {
     lines.push("");
   }
 
+  if (spec.errorEnums.length > 0) {
+    lines.push(`${ANSI.bold}Error Enums:${ANSI.reset}`);
+    for (const err of spec.errorEnums) {
+      lines.push(
+        `  • error ${err.name} { ${err.cases.map((c) => `${c.name}=${c.value}`).join(", ")} }`
+      );
+    }
+    lines.push("");
+  }
+
+  if (spec.events && spec.events.length > 0) {
+    lines.push(`${ANSI.bold}Contract Events:${ANSI.reset}`);
+    for (const ev of spec.events) {
+      const params = ev.params
+        .map((p) => `${p.name}: ${p.type} (${p.location})`)
+        .join(", ");
+      lines.push(`  • event ${ev.name}(${params}) [${ev.dataFormat}]`);
+    }
+    lines.push("");
+  }
+
   return lines.join("\n");
 }
 
@@ -102,7 +128,7 @@ export function formatDiffTerminal(report: UpgradeDiffReport): string {
 
   for (const f of report.findings) {
     lines.push(
-      `  [${f.id}] ${colorSeverity(f.severity)}  ${ANSI.bold}${f.title}${ANSI.reset} (${f.category})`
+      `  [${f.id} | ${f.ruleId}] ${colorSeverity(f.severity)}  ${ANSI.bold}${f.title}${ANSI.reset} (${f.category})`
     );
     lines.push(`         ${ANSI.dim}${f.detail}${ANSI.reset}`);
     if (f.severity !== "safe") {
