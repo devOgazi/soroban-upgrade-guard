@@ -1,0 +1,54 @@
+name: Bug Report
+description: Report a bug in the core analyzer, CLI, Web Inspector, or GitHub Action.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue with **Soroban Upgrade Guard**! Please fill out the details below so we can reproduce and fix it quickly.
+  - type: dropdown
+    id: package
+    attributes:
+      label: Affected Package
+      options:
+        - "@soroban-upgrade-guard/core"
+        - "@soroban-upgrade-guard/cli"
+        - "@soroban-upgrade-guard/web"
+        - "GitHub Action (action.yml)"
+        - "Documentation"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: A clear and concise description of what the bug is.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Include the CLI command, `.wasm` details, contract ID, network, or Web Inspector steps.
+      placeholder: |
+        1. Run `node packages/cli/dist/index.js diff --from-contract C... --to-wasm ... --network testnet`
+        2. Observe error...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What did you expect to happen, and what actually happened?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Node.js version, pnpm version, OS, and browser (if Web Inspector).
+      placeholder: |
+        - Node.js: v22.x
+        - pnpm: v12.x
+        - OS: Linux / macOS / Windows

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Project README & Architecture
+    url: https://github.com/devOgazi/soroban-upgrade-guard#readme
+    about: Read the Compatibility Rule Matrix, CLI reference, and architecture overview.
+  - name: Contributing Guide
+    url: https://github.com/devOgazi/soroban-upgrade-guard/blob/main/CONTRIBUTING.md
+    about: Local setup, test commands, and how to add a compatibility rule.

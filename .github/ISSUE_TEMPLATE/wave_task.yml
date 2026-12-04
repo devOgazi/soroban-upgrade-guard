@@ -1,0 +1,60 @@
+name: Wave Sprint Task
+description: Scoped task for Stellar Wave Program contributors.
+title: "[Wave]: "
+labels: ["wave"]
+body:
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: Difficulty Tier
+      options:
+        - good first issue
+        - intermediate
+        - advanced
+    validations:
+      required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: Target Package
+      options:
+        - "@soroban-upgrade-guard/core"
+        - "@soroban-upgrade-guard/cli"
+        - "@soroban-upgrade-guard/web"
+        - "GitHub Action (action.yml)"
+        - "Documentation & Testing"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Background on why this task matters and how it fits into Soroban Upgrade Guard.
+    validations:
+      required: true
+  - type: textarea
+    id: target_files
+    attributes:
+      label: Target Files
+      description: Specific files or directories contributors should inspect and modify.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria
+      description: Clear checklist of requirements for this issue to be merged.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification Commands
+      description: Commands the contributor should run before opening a PR.
+      value: |
+        ```bash
+        pnpm run build
+        pnpm run test
+        ```
+    validations:
+      required: true

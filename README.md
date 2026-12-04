@@ -21,6 +21,7 @@
 - [Monorepo Structure](#monorepo-structure)
 - [Quickstart & Testing](#quickstart--testing)
 - [Roadmap](#roadmap)
+- [Contributing](#contributing)
 - [License](#license)
 
 ---
@@ -259,6 +260,12 @@ pnpm run dev:web
 1. **M1 — `contractspecv0` Parser, Diff Engine, CLI & Web UI**: Binary WASM spec decoding, RPC fetcher, Markdown/SARIF reporters, CI exit gating, and web inspector.
 2. **M2 — Storage Migration Codegen**: Generates Rust `soroban_sdk` migration stubs (`--format migration` / `generateMigrationStub()`) for breaking struct, union, and enum changes.
 3. **M3 — Composite GitHub Action**: [`action.yml`](action.yml) composite GitHub Action with PR comment posting and SARIF export.
+
+---
+
+## Contributing
+
+Contributions are welcome, including from **Stellar Wave Program** participants! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) for local setup, test commands, and how to add new `contractspecv0` compatibility rules.
 
 ---
 
